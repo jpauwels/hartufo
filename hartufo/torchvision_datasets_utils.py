@@ -149,11 +149,11 @@ def download_url(
 
     # download the file
     try:
-        _urlretrieve(url, fpath)
+        _urlretrieve(url, str(fpath))
     except (urllib.error.URLError, OSError) as e:  # type: ignore[attr-defined]
         if url[:5] == "https":
             url = url.replace("https:", "http:")
-            _urlretrieve(url, fpath)
+            _urlretrieve(url, str(fpath))
         else:
             raise e
 
