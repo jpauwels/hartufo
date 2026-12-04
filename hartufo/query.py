@@ -554,7 +554,7 @@ class CipicDataQuery(HrirDataQuery, AnthropometryDataQuery, ImageDataQuery):
 
     @property
     def _anthropometry_names(self):
-        return _CIPIC_ANTHROPOMETRY_NAMES
+        return dict(_CIPIC_ANTHROPOMETRY_NAMES)
 
 
 class AriDataQuery(HrirDataQuery, AnthropometryDataQuery):
@@ -588,7 +588,7 @@ class AriDataQuery(HrirDataQuery, AnthropometryDataQuery):
 
     @property
     def _anthropometry_names(self):
-        anthropometry_names = _CIPIC_ANTHROPOMETRY_NAMES
+        anthropometry_names = dict(_CIPIC_ANTHROPOMETRY_NAMES)
         anthropometry_names['pinna-size'] += ('a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9')
         return anthropometry_names
 
