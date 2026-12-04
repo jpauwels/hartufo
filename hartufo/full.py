@@ -241,27 +241,28 @@ class Dataset:
                      sorted(set([int_id for int_id in subject_ids if isinstance(int_id, int)])))
 
 
-    @property
-    def preprocessing_chain(self):
-        return self._specification['hrir']['preprocess']
+    def preprocessing_chain(self, spec_type: type[Spec]):
+        if spec_type.name not in self._specification.keys():
+            return []
+        return self._specification[spec_type.name]['preprocess']
 
 
-    @property
-    def transform_chain(self):
-        return self._specification['hrir']['transform']
+    def transform_chain(self, spec_type: type[Spec]):
+        if spec_type.name not in self._specification.keys():
+            return []
+        return self._specification[spec_type.name]['transform']
 
 
-    @property
-    def full_chain(self):
-        return self._specification['hrir']['preprocess'] + self._specification['hrir']['transform']
+    def full_chain(self, spec_type: type[Spec]):
+        return self.preprocessing_chain(spec_type) + self.transform_chain(spec_type)
 
 
     def verify_chain(self):
-        chain_length = len(self.full_chain)
-        plane_positions = [i for i, t in enumerate(self.full_chain) if isinstance(t, PlaneTransform)]
-        grid_positions = [i for i, t in enumerate(self.full_chain) if isinstance(t, GriddedPositionsTransform)]
-        domain_positions = [i for i, t in enumerate(self.full_chain) if isinstance(t, DomainTransform) and t.domain != 'time']
-        freefield_positions = [i for i, t in enumerate(self.full_chain) if isinstance(t, CompensateFreefieldTransform)]
+        chain_length = len(self.full_chain(HrirSpec))
+        plane_positions = [i for i, t in enumerate(self.full_chain(HrirSpec)) if isinstance(t, PlaneTransform)]
+        grid_positions = [i for i, t in enumerate(self.full_chain(HrirSpec)) if isinstance(t, GriddedPositionsTransform)]
+        domain_positions = [i for i, t in enumerate(self.full_chain(HrirSpec)) if isinstance(t, DomainTransform) and t.domain != 'time']
+        freefield_positions = [i for i, t in enumerate(self.full_chain(HrirSpec)) if isinstance(t, CompensateFreefieldTransform)]
         # Only one (non-time) domain transformation can take place
         if len(domain_positions) > 1:
             raise RuntimeError('At most one domain transformation is allowed per processing chain.')
@@ -300,7 +301,7 @@ class Dataset:
     @property
     def hrir_length(self):
         length = self._hrir_length
-        for t in self.full_chain:
+        for t in self.full_chain(HrirSpec):
             if isinstance(t, ResampleTransform):
                 length = round(length * t.target_rate / t.original_rate)
             elif isinstance(t, TruncateTransform) and t._truncated_length is not None:
@@ -320,7 +321,7 @@ class Dataset:
     def hrtf_frequencies(self):
         if self._specification['hrir'].get('domain', 'time') == 'time':
             return self._hrtf_frequencies
-        region_selector = [t for t in self.full_chain if isinstance(t, SelectValueRangeTransform)]
+        region_selector = [t for t in self.full_chain(HrirSpec) if isinstance(t, SelectValueRangeTransform)]
         if not region_selector:
             return self._hrtf_frequencies
         return self._hrtf_frequencies[region_selector[0]._selection]
@@ -334,11 +335,11 @@ class Dataset:
             np.stack(req_coordinates, axis=-1),
             np.broadcast_to(~self.grid_mask[..., np.newaxis], (*self.grid_mask.shape, 3)),
         )
-        if self.full_chain:
-            if isinstance(self.full_chain[-1], GriddedPositionsTransform):
+        if self.full_chain(HrirSpec):
+            if isinstance(self.full_chain(HrirSpec)[-1], GriddedPositionsTransform):
                 return coordinates_grid
-            elif isinstance(self.full_chain[-1], PlaneTransform):
-                return self.full_chain[-1](coordinates_grid)
+            elif isinstance(self.full_chain(HrirSpec)[-1], PlaneTransform):
+                return self.full_chain(HrirSpec)[-1](coordinates_grid)
         return coordinates_grid.compressed().reshape(-1, 3)
 
 
