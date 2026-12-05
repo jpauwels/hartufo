@@ -342,7 +342,7 @@ class AnthropometryDataQuery(DataQuery):
         if anthropometry_path:
             self._load_anthropometry(self.anthropometry_path)
         else:
-            self._anthropometric_ids = np.array([], dtype=int)
+            self._anthropometric_ids = ()
             self._anthropometry: Dict[str, Union[np.ndarray, Dict[str, np.ndarray]]] = {}
 
 
@@ -356,7 +356,7 @@ class AnthropometryDataQuery(DataQuery):
             allowed_id_mask = (~np.isnan(selected_anthropometry)).any(axis=1)
         else:
             allowed_id_mask = (~np.isnan(selected_anthropometry)).all(axis=1)
-        return self._anthropometric_ids[allowed_id_mask]
+        return tuple(np.asanyarray(self._anthropometric_ids)[allowed_id_mask].tolist())
 
 
     @property
@@ -624,11 +624,11 @@ class ListenDataQuery(HrirDataQuery, AnthropometryDataQuery):
 
     def _load_anthropometry(self, anthropometry_path):
         # mm & deg
-        anthropometry_ids = []
+        self._anthropometric_ids = []
         self._anthropometry = {'sex': [], 'head-torso': [], 'pinna-size': {'left': [], 'right': []}, 'pinna-angle': {'left': [], 'right': []}}
         for xml_path in sorted(anthropometry_path.glob('*.xml')):
             root = parse(xml_path).getroot()
-            anthropometry_ids.append(1000+int(root.find('./Subject/ID').text.strip().strip('IRC')))
+            self._anthropometric_ids.append(1000+int(root.find('./Subject/ID').text.strip().strip('IRC')))
             sex = root.find('./Subject/Sex').text.strip()
             self._anthropometry['sex'].append(0 if sex == 'Male' else 1 if sex == 'Female' else np.nan)
             head_torso = [str2float(el.text.strip()) for el in root.find('.//Head_and_Torso')]
@@ -645,7 +645,6 @@ class ListenDataQuery(HrirDataQuery, AnthropometryDataQuery):
             for side in ('left', 'right'):
                 self._anthropometry['pinna-size'][side].append(pinna_size[side])
                 self._anthropometry['pinna-angle'][side].append(pinna_angle[side])
-        self._anthropometric_ids = np.array(anthropometry_ids)
 
 
     @property
@@ -750,7 +749,7 @@ class ItaDataQuery(HrirDataQuery, AnthropometryDataQuery):
         self._anthropometry = {'sex': [], 'head-torso': [], 'pinna-size': {'left': [], 'right': []}}
         xlsx_file = load_workbook(anthropometry_path, read_only=True)
         worksheet = xlsx_file['Tabelle1']
-        self._anthropometric_ids = np.array([row[0].value for row in worksheet['A2':'A49']])
+        self._anthropometric_ids = [row[0].value for row in worksheet['A2':'A49']]
         sex = np.array([[cell.value for cell in row] for row in worksheet['B2':'B49']])
         self._anthropometry['sex'] = np.select([sex == 'm', sex == 'w'], [0, 1], default=np.nan)
         self._anthropometry['head-torso'] = [[cell.value for cell in row] for row in worksheet['C2':'H49']]
@@ -796,19 +795,18 @@ class HutubsDataQuery(HrirDataQuery, AnthropometryDataQuery):
     def _load_anthropometry(self, anthropometry_path):
         # cm & deg
         self._anthropometry = {'head-torso': [], 'pinna-size': {'left': [], 'right': []}, 'pinna-angle': {'left': [], 'right': []}}
-        anthropometry_ids = []
+        self._anthropometric_ids = []
         with open(anthropometry_path, 'r') as f:
             f.readline()
             csv_file = csv.reader(f, quoting=csv.QUOTE_NONNUMERIC)
             for row in csv_file:
                 if not np.isnan(row[1:]).all():
-                    anthropometry_ids.append(int(row[0]))
+                    self._anthropometric_ids.append(int(row[0]))
                     self._anthropometry['head-torso'].append(10*np.array(row[1:14]))
                     self._anthropometry['pinna-size']['left'].append(10*np.array(row[14:24]))
                     self._anthropometry['pinna-angle']['left'].append(np.array(row[24:26]))
                     self._anthropometry['pinna-size']['right'].append(10*np.array(row[26:36]))
                     self._anthropometry['pinna-angle']['right'].append(np.array(row[36:38]))
-        self._anthropometric_ids = np.array(anthropometry_ids)
 
 
     @property
@@ -865,7 +863,7 @@ class ChedarDataQuery(HrirDataQuery, AnthropometryDataQuery):
             warnings.simplefilter('ignore', UserWarning)
             mat_data = read_mat(anthropometry_path, variable_names=['#subsystem#'])
         row_names = mat_data['#subsystem#']['MCOS'][5]
-        self._anthropometric_ids = np.array([int(n.split('chedar_')[1]) for n in row_names])
+        self._anthropometric_ids = [int(n.split('chedar_')[1]) for n in row_names]
         table_data = np.array(mat_data['#subsystem#']['MCOS'][11]).T
         pinna_size = np.column_stack((table_data[:, :8], table_data[:, 28:30]))
         self._anthropometry = {'head-torso': table_data[:, 10:28], 'pinna-size': {'left': pinna_size, 'right': pinna_size}, 'pinna-angle': {'left': table_data[:, 8:10], 'right': table_data[:, 8:10]}}
@@ -1001,15 +999,14 @@ class Princeton3D3ADataQuery(HrirDataQuery, AnthropometryDataQuery):
     def _load_anthropometry(self, anthropometry_path):
         # m
         self._anthropometry = {'head-torso': [], 'pinna-size': {'left': [], 'right': []}}
-        anthropometry_ids = []
+        self._anthropometric_ids = []
         for mat_path in sorted(anthropometry_path.glob('Subject*.mat')):
             mat_anth = io.loadmat(mat_path, squeeze_me=True)
-            anthropometry_ids.append(int(mat_anth['subjectID'].split('Subject')[-1]))
+            self._anthropometric_ids.append(int(mat_anth['subjectID'].split('Subject')[-1]))
             head_torso = 1000*np.array([mat_anth['headWidth'], mat_anth['headHeight'], mat_anth['headDepth']])
             self._anthropometry['head-torso'].append(head_torso)
             self._anthropometry['pinna-size']['left'].append(1000*np.array([mat_anth['pinnaFlareL']]))
             self._anthropometry['pinna-size']['right'].append(1000*np.array([mat_anth['pinnaFlareR']]))
-        self._anthropometric_ids = np.array(anthropometry_ids)
 
 
     @property
@@ -1037,19 +1034,18 @@ class ScutDataQuery(HrirDataQuery, AnthropometryDataQuery):
     def _load_anthropometry(self, anthropometry_path):
         # mm & deg
         self._anthropometry = {'head-torso': [], 'pinna-size': {'left': [], 'right': []}, 'pinna-angle': {'left': [], 'right': []}}
-        anthropometry_ids = []
+        self._anthropometric_ids = []
         with open(anthropometry_path, 'r') as f:
             f.readline()
             f.readline()
             csv_file = csv.reader(f, quoting=csv.QUOTE_NONNUMERIC)
             for row in csv_file:
-                anthropometry_ids.append(int(row[0]))
+                self._anthropometric_ids.append(int(row[0]))
                 self._anthropometry['head-torso'].append(row[1:10])
                 self._anthropometry['pinna-size']['left'].append(row[10:21])
                 self._anthropometry['pinna-angle']['left'].append(row[21:25])
                 self._anthropometry['pinna-size']['right'].append(row[25:36])
                 self._anthropometry['pinna-angle']['right'].append(row[36:40])
-        self._anthropometric_ids = np.array(anthropometry_ids)
 
 
     @property
