@@ -1,6 +1,6 @@
 """A Python toolkit for data-driven HRTF research"""
 
-__version__ = '0.7.0'
+__version__ = '0.7.1'
 
 from .full import (
     Dataset,
