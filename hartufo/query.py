@@ -242,7 +242,7 @@ class DataQuery:
                 num_ears = int(subj_match.group(2))
             except ValueError:
                 num_ears = 1
-            if side.startswith('any') or side.startswith('both'):
+            if side.startswith('any'):
                 num_ears *= 2
             if position == 'first':
                 return ids[:num_ears]
@@ -267,7 +267,7 @@ class DataQuery:
             else:
                 sides = ('left', 'right')
             if side.startswith('both'):
-                ids = [(i, s) for i in set(left_ids).intersection(right_ids) for s in sides]
+                ids = [(i, side) for i in set(left_ids).intersection(right_ids)]
             else:
                 ids = [(i, sides[0]) for i in left_ids] + [(i, sides[1]) for i in right_ids]
         elif side in ['left', 'right']:
@@ -389,15 +389,28 @@ class AnthropometryDataQuery(DataQuery):
         pass
 
 
-    def anthropometry_names(self, select=None):
+    def anthropometry_names(self, side=None, select=None):
         select = self._selection_validator(select)
-        return [n for s in select for n in self._anthropometry_names[s]]
+        if not side:
+            return [name for s in select for name in self._anthropometry_names[s]]
+        if side.startswith('both'):
+            names = []
+            for s in select:
+                if s.startswith('pinna'):
+                    names.extend([f'left {name}' for name in self._anthropometry_names[s]])
+                    names.extend([f'right {name}' for name in self._anthropometry_names[s]])
+                else:
+                    names.extend(self._anthropometry_names[s])
+            return names
+        return [f'{side} {name}' if s.startswith('pinna') else name for s in select for name in self._anthropometry_names[s]]
 
 
     def _anthropometry_values(self, side, select=None):
         select = self._selection_validator(select)
-        if side not in ['left', 'right', 'mirrored-left', 'mirrored-right']:
+        if not side.endswith(('left', 'right')) and not side.startswith('both'):
             raise ValueError(f'Unknown side selector "{side}"')
+        if side.startswith('both'):
+            return np.column_stack([np.column_stack((self._anthropometry[s]['left'], self._anthropometry[s]['right'])) if s.startswith('pinna') else self._anthropometry[s] for s in select])
         real_side = side.split('mirrored-')[-1]
         return np.column_stack([self._anthropometry[s][real_side] if s.startswith('pinna') else self._anthropometry[s] for s in select])
 

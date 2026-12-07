@@ -280,6 +280,8 @@ class PlaneTransform(ABC):
         if isinstance(hrirs, (np.ma.MaskedArray, list)):
             single_plane = self.process(hrirs)
         else:
+            if hrirs.ndim == 3: # both ears present
+                return np.stack([self(ear) for ear in hrirs.transpose(1,0, 2)], axis=1)
             hrirs_grid = self._grid_transform(hrirs)
             single_plane = self.process(hrirs_grid)
         try:

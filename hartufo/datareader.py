@@ -223,7 +223,8 @@ class SofaDataReader(DataReader):
         sofa_path = self._sofa_path(subject_id)
         hrir_file = ncdf.Dataset(sofa_path)
         try:
-            all_hrirs = np.ma.getdata(hrir_file.variables['Data.IR'][:, 0 if side.endswith('left') else 1, :])
+            side_selector = 0 if side.endswith('left') else 1 if side.endswith('right') else slice(None)
+            all_hrirs = np.ma.getdata(hrir_file.variables['Data.IR'][:, side_selector, :])
         except Exception as exc:
             raise ValueError(f'Error reading file "{sofa_path}"') from exc
         finally:
