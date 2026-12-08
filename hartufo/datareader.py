@@ -99,6 +99,20 @@ class SofaDataReader(DataReader):
         return length
 
 
+    def head_radius(self, subject_id):
+        sofa_path = self._sofa_path(subject_id)
+        hrir_file = ncdf.Dataset(sofa_path)
+        try:
+            radii = abs(hrir_file.variables['ReceiverPosition'][:, 1, 0].data)
+            if len(set(radii)) > 1:
+                raise ValueError(f'Ears are asymmetrically positioned in file "{sofa_path}"')
+            return radii[0]
+        except Exception as exc:
+            raise ValueError(f'Error reading file "{sofa_path}"') from exc
+        finally:
+            hrir_file.close()
+
+
     def _map_sofa_position_order_to_matrix(self, subject_id, fundamental_angles, orthogonal_angles, distance):
         if fundamental_angles is not None and orthogonal_angles is not None and len(fundamental_angles) != len(orthogonal_angles):
             raise ValueError(f'The number of fundamental angles ({len(fundamental_angles)}) differs from the number of orthogonal angles ({len(orthogonal_angles)})')

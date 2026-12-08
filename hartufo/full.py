@@ -136,6 +136,7 @@ class Dataset:
         self.verify_chain()
 
         self._data = defaultdict(list)
+        self.head_radii = []
         for subject, side in tqdm(ear_ids, desc='Loading data from disk', leave=None):
             if 'image' in self._specification.keys():
                 self._data['image'].append(datareader.image(subject, side=side, rear=self._specification['image']['rear']))
@@ -143,12 +144,14 @@ class Dataset:
                 self._data['anthropometry'].append(datareader.anthropometric_data(subject, side=side, select=self._specification['anthropometry'].get('select')).astype(self.dtype))
             if 'hrir' in self._specification.keys():
                 self._data['hrir'].append(datareader.hrir(subject, side, requested_fundamental_angles, requested_orthogonal_angles, self._specification['hrir'].get('distance')))
+                self.head_radii.append(datareader.head_radius(subject))
             if 'subject' in self._specification.keys():
                 self._data['subject'].append(subject)
             if 'side' in self._specification.keys():
                 self._data['side'].append(side)
             if 'collection' in self._specification.keys():
                 self._data['collection'].append(self.collection_id)
+        self.head_radii = tuple(self.head_radii)
 
         for k in self._specification.keys():
             if k in ('hrir', 'anthropometry'):
